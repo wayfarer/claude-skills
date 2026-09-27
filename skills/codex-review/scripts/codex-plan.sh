@@ -15,7 +15,7 @@
 set -euo pipefail
 
 WORKSPACE="${1:-$(pwd)}"
-MODEL_SPEC="${2:-gpt-6-astra:medium}"
+MODEL_SPEC="${2:-gpt-6-astra:high}"
 RANGE="${3:-HEAD~1..HEAD}"
 
 # Root-commit safety: the default range references HEAD~1, which does not exist when

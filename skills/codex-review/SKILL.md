@@ -1,7 +1,7 @@
 ---
 name: codex-review
 description: >-
-  Review a git commit range with an external OpenAI Codex agent (gpt-6-astra by default: medium reasoning effort for the review, high for applying fixes) against the workspace's CLAUDE.md standards, then apply fixes if needed. Usage: /codex-review [model] [--range <rev-range>].
+  Review a git commit range with an external OpenAI Codex agent (gpt-6-astra at high reasoning effort by default) against the workspace's CLAUDE.md standards, then apply fixes if needed. Usage: /codex-review [model] [--range <rev-range>].
 ---
 
 # Codex Review
@@ -14,13 +14,13 @@ remediation if needed. Works in any workspace that has a `CLAUDE.md`.
 
 `/codex-review [model] [--range <rev-range>]`
 
-`[model]` is optional. With no argument, defaults to `gpt-6-astra` at medium reasoning
+`[model]` is optional. With no argument, defaults to `gpt-6-astra` at high reasoning
 effort. Accepts semantic names — spacing and case are normalized before resolution:
 
 | You type | Resolves to |
 |---|---|
-| *(omitted)* | `gpt-6-astra` @ medium effort |
-| `astra` or `gpt-6` | `gpt-6-astra` @ medium |
+| *(omitted)* | `gpt-6-astra` @ high effort |
+| `astra` or `gpt-6` | `gpt-6-astra` @ high |
 | `astra high` / `gpt-6 high` | `gpt-6-astra` @ high |
 | `astra low` / `medium` / `high` / `xhigh` / `max` / `ultra` | `gpt-6-astra` @ that tier |
 | `gpt-5.6` or `sol` | `gpt-5.6-sol` @ medium |
@@ -39,8 +39,9 @@ Reasoning effort is passed to the Codex CLI as `-c model_reasoning_effort=<tier>
 tiers a model accepts come from the catalog the CLI reports (`codex debug models`):
 `gpt-6-astra`, `gpt-5.6-sol` and `gpt-5.6-terra` take `low`/`medium`/`high`/`xhigh`/`max`/
 `ultra` (ultra adds automatic task delegation); `gpt-5.6-luna` stops at `max`; `gpt-5.5`
-stops at `xhigh`. Bare names resolve to `medium` here even where the CLI's own default
-differs (the catalog defaults Astra to `low`), so every alias in the table behaves the same.
+stops at `xhigh`. The default model (Astra) resolves to `high` when no tier is given;
+other bare family names resolve to `medium` even where the CLI's own default differs, so
+every alias in the table behaves predictably regardless of catalog defaults.
 
 The resolved tier governs the review phase. The execute phase runs at least at `high`:
 a `low` or `medium` spec is raised to `high` when fixes are applied, while `xhigh`,
@@ -162,10 +163,10 @@ the agent's output. Do not run the execute harness.
   fast in-session instead of after a 5–20 minute agent run.
 - The skill reviews against the **workspace's** `CLAUDE.md`, so it stays calibrated by
   whatever standards that project documents. Keep `CLAUDE.md` current.
-- Bare GPT family names default to `medium` reasoning effort for the review here
-  (execution is floored at `high`), whereas `/composer-review` defaults to Cursor's
-  `high` tier throughout. The divergence is intentional —
-  each skill follows its own CLI's idiom.
+- The default model (bare `astra`/`gpt-6` or no argument) reviews at `high` effort,
+  matching `/composer-review`'s Cursor `high` default. Bare names for the non-default
+  families (`sol`, `terra`, `luna`, `gpt-5.5`) still review at `medium`; execution is
+  floored at `high` in every case.
 - The plan harness uses `codex exec -s read-only` (file writes are sandboxed out while
   reads and `git diff`/`git log` are allowed); the execute harness uses
   `-s workspace-write` for full file access.

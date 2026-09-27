@@ -2,7 +2,7 @@
 # Resolve a semantic model name to a canonical codex CLI model spec.
 # Output is MODEL_ID or MODEL_ID:EFFORT (colon-separated when effort applies).
 # Usage: resolve-model.sh [semantic-name]
-# With no argument, prints the default: gpt-6-astra:medium
+# With no argument, prints the default: gpt-6-astra:high
 # Exits 1 and prints an error if the input is unrecognized.
 #
 # The alias table mirrors the catalog the installed CLI reports via
@@ -17,9 +17,9 @@ input="${*:-}"
 normalized=$(echo "$input" | tr '[:upper:]' '[:lower:]' | tr -s ' \t' '-' | sed 's/^-*//;s/-*$//')
 
 case "$normalized" in
-  # Default / GPT-6 Astra bare — medium effort
+  # Default / GPT-6 Astra bare — high effort (other families stay medium)
   ""|"astra"|"gpt-6"|"gpt6"|"gpt-6-astra"|"gpt6-astra")
-    echo "gpt-6-astra:medium" ;;
+    echo "gpt-6-astra:high" ;;
 
   # GPT-6 Astra with explicit tier
   "astra-low"|"gpt-6-low"|"gpt6-low"|"gpt-6-astra-low")                 echo "gpt-6-astra:low" ;;
