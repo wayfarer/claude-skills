@@ -96,8 +96,10 @@ The plan was written by another engineer and reviewed; carry it out faithfully, 
 redesign it. A reviewer will inspect your changes afterwards and decide whether to
 commit them. Nobody can answer questions during the run.
 
-Before editing, read ./CLAUDE.md in full, plus any file it designates as binding. Where
-the plan is silent, follow those conventions.
+Before editing, read ./CLAUDE.md in full, plus any file it designates as binding. If
+the workspace has a .claude/rules/ directory, each file in it starts with a `paths:`
+list of globs: before editing or creating a file, read every rule file whose globs
+match it, and no others. Where the plan is silent, follow those conventions.
 
 Rules:
 1. Execute the plan's Changes section exactly, in order. Add no features, refactors,

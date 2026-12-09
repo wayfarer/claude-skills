@@ -140,6 +140,11 @@ the agent's output. Do not run the execute harness.
   fast in-session instead of after a 5–20 minute agent run.
 - The skill reviews against the **workspace's** `CLAUDE.md`, so it stays calibrated by
   whatever standards that project documents. Keep `CLAUDE.md` current.
+- A workspace may split its standards into a small `CLAUDE.md` and path-scoped rule
+  files (`.claude/rules/*.md`, each with a `paths:` list). The reviewer is told which
+  of them bind the range: `scripts/instruction-files.sh` asks the workspace's own
+  `scripts/check-instruction-budget.py --files-for` when it has one, and otherwise the
+  prompt tells the reviewer to match each rule's globs against the changed files.
 - Bare GPT family names default to the `high` tier here (Cursor ships tiered model IDs),
   whereas `/codex-review` defaults to `medium` reasoning effort. The divergence is
   intentional — each skill follows its own CLI's idiom.

@@ -57,6 +57,8 @@ Step 1: Read ./CLAUDE.md in full. If it names another file as binding or canonic
 every rule, constraint, naming convention, and required pattern they describe as a
 checklist item. If no CLAUDE.md exists, fall back to a general code-quality review.
 
+RULES_PLACEHOLDER
+
 Step 2: Run `git diff --stat RANGE_PLACEHOLDER` and `git diff --name-only RANGE_PLACEHOLDER`
 to see what changed in the range under review, then read every changed file in full.
 
@@ -76,6 +78,24 @@ EOF
 
 # The heredoc is single-quoted (no expansion, for macOS bash 3.2); inject the range here.
 PROMPT="${PROMPT//RANGE_PLACEHOLDER/$RANGE}"
+
+# Path-scoped rule files (.claude/rules/*.md). When the workspace can list the
+# ones that bind this range, name exactly those; otherwise describe the
+# convention and let the reviewer match the globs.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RULE_FILES="$("$SCRIPT_DIR/instruction-files.sh" "$WORKSPACE" "$RANGE" 2>/dev/null | grep -v '^CLAUDE\.md$' || true)"
+if [[ -n "$RULE_FILES" ]]; then
+  RULES_TEXT="This workspace also keeps path-scoped rule files. For this range the binding ones
+are exactly the files listed here. Read each in full and treat it as you treat
+CLAUDE.md. Do not read other files under .claude/rules/ because CLAUDE.md lists them:
+they bind other paths.
+$RULE_FILES"
+else
+  RULES_TEXT="If the workspace has a .claude/rules/ directory, each file in it starts with a
+\`paths:\` list of globs. After Step 2, read every rule file whose globs match a file
+changed in the range, and treat it as you treat CLAUDE.md."
+fi
+PROMPT="${PROMPT//RULES_PLACEHOLDER/$RULES_TEXT}"
 
 # Plan phase is review-only: -s read-only sandboxes out any file writes while still
 # allowing reads and `git diff`/`git log`. The verdict + plan land in REVIEW_FILE via

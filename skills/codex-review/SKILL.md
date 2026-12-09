@@ -163,6 +163,11 @@ the agent's output. Do not run the execute harness.
   fast in-session instead of after a 5–20 minute agent run.
 - The skill reviews against the **workspace's** `CLAUDE.md`, so it stays calibrated by
   whatever standards that project documents. Keep `CLAUDE.md` current.
+- A workspace may split its standards into a small `CLAUDE.md` and path-scoped rule
+  files (`.claude/rules/*.md`, each with a `paths:` list). The reviewer is told which
+  of them bind the range: `scripts/instruction-files.sh` asks the workspace's own
+  `scripts/check-instruction-budget.py --files-for` when it has one, and otherwise the
+  prompt tells the reviewer to match each rule's globs against the changed files.
 - The default model (bare `astra`/`gpt-6` or no argument) reviews at `high` effort,
   matching `/composer-review`'s Cursor `high` default. Bare names for the non-default
   families (`sol`, `terra`, `luna`, `gpt-5.5`) still review at `medium`; execution is

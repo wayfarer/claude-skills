@@ -157,7 +157,8 @@ to skip it.
 - With `--commit`: expect HEAD to have advanced. Review with `git diff BASE_SHA..HEAD`
   and `git log BASE_SHA..HEAD`. If HEAD did not move, the sandbox refused the commit;
   the report should carry a `## Proposed commit message` section.
-- Read the plan's Changes section and the workspace `CLAUDE.md`. Check that every plan
+- Read the plan's Changes section, the workspace `CLAUDE.md`, and any `.claude/rules/*.md`
+  file whose `paths:` match a file the diff touches. Check that every plan
   item landed, that nothing outside the plan's scope changed, and that the project's
   conventions hold. Read `## Deviations` and `## Open questions` critically: a
   deviation is a judgement call Codex made on Claude's behalf.
