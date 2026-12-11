@@ -1,18 +1,19 @@
 ---
 name: codex-review
 description: >-
-  Review a git commit range with an external OpenAI Codex agent (gpt-6-astra at high reasoning effort by default) against the workspace's CLAUDE.md standards, then apply fixes if needed. Usage: /codex-review [model] [--range <rev-range>].
+  Review the current branch's commits, the uncommitted working tree, or any git commit range with an external OpenAI Codex agent (gpt-6-astra at high reasoning effort by default) against the workspace's CLAUDE.md standards, then apply fixes if needed. Usage: /codex-review [model] [--range <rev-range> | --uncommitted].
 ---
 
 # Codex Review
 
-Run an external OpenAI Codex agent against the last git commit (or any commit range):
-review it for compliance with the project's documented standards, then execute
-remediation if needed. Works in any workspace that has a `CLAUDE.md`.
+Run an external OpenAI Codex agent against the work in progress (the branch's commits,
+or the uncommitted working tree, or any commit range): review it for compliance with
+the project's documented standards, then execute remediation if needed. Works in any
+workspace that has a `CLAUDE.md`.
 
 ## Usage
 
-`/codex-review [model] [--range <rev-range>]`
+`/codex-review [model] [--range <rev-range> | --uncommitted]`
 
 `[model]` is optional. With no argument, defaults to `gpt-6-astra` at high reasoning
 effort. Accepts semantic names — spacing and case are normalized before resolution:
@@ -48,14 +49,29 @@ a `low` or `medium` spec is raised to `high` when fixes are applied, while `xhig
 `max` and `ultra` are kept as requested. Reviewing is cheap to get slightly wrong and
 easy to re-run; applying edits is not.
 
-`--range <rev-range>` is optional and selects what to review. It accepts any git
-revision range and defaults to `HEAD~1..HEAD` (the last commit). Example:
-`/codex-review --range main..HEAD` reviews everything on the current branch since
-`main`.
+What gets reviewed (the **target**) is chosen by `resolve-target.sh`:
+
+- `--range <rev-range>` reviews exactly that git revision range, for example
+  `--range HEAD~1..HEAD` for the last commit.
+- `--uncommitted` reviews the working tree: staged, unstaged and untracked changes.
+- With neither, the default is the first of these that has something in it:
+  1. `main..HEAD` (`master..HEAD` when there is no `main`): the commits on the current
+     branch that the base branch does not have.
+  2. The uncommitted working tree, when the branch has nothing ahead of the base, as
+     when working directly on `main`.
+  3. `HEAD~1..HEAD`, the last commit, when the tree is clean too.
+
+The two options cannot be combined. When the default picks `main..HEAD` and the tree is
+also dirty, the uncommitted changes are **not** part of the review; the script says so,
+and `--uncommitted` reviews them.
+
+A review of uncommitted work changes the execute phase: Codex applies its fixes as
+uncommitted edits and does not commit, because a commit would take the user's
+unfinished work in with it.
 
 ## How it works
 
-Four scripts live under this skill's `scripts/` directory. Reference them by this
+These scripts live under this skill's `scripts/` directory. Reference them by this
 skill's base directory (shown in the invocation header as
 `Base directory for this skill: <SKILL_DIR>`), not by a project-relative path. Let
 `SKILL_DIR` be that base directory.
@@ -63,25 +79,33 @@ skill's base directory (shown in the invocation header as
 - **`resolve-model.sh [semantic-name]`** — normalizes the model argument to a canonical
   model spec (`MODEL_ID` or `MODEL_ID:EFFORT`). Called once; the resolved spec is
   passed to both harnesses.
-- **`validate-range.sh [workspace] [rev-range]`** — checks that the range is a valid git
-  range before the slow agent run, so a typo fails fast in-session. Exits 1 with an error
-  on a bad range.
-- **`codex-plan.sh [workspace] [model-spec] [rev-range]`** — runs `codex exec -s read-only`
-  with a prompt that instructs the agent to read `CLAUDE.md`, diff the range (default
-  `HEAD~1..HEAD`, the last commit) itself, and emit `PLAN_NEEDED: yes` or
-  `PLAN_NEEDED: no` as the first line. The verdict + plan are captured to a temp file via
-  `--output-last-message`. Output starts with `REVIEW_FILE: <path>` (emitted by the
-  script), followed by the captured review.
-- **`codex-execute.sh <review-file> [workspace] [model-spec]`** — runs
+- **`resolve-target.sh [workspace] [rev-range] [uncommitted: 0|1]`** — prints the target:
+  a git range, or the literal `UNCOMMITTED` for the working tree. It honours an explicit
+  option, otherwise applies the default order above, and prints a `NOTE:` on stderr
+  saying what it chose. It validates an explicit range with `validate-range.sh`, so a
+  typo fails fast in-session. Exits 1 on a bad range, on `--uncommitted` with a clean
+  tree, or when both options are given.
+- **`validate-range.sh [workspace] [rev-range]`** — checks that a range is a valid git
+  range. Called by `resolve-target.sh`.
+- **`codex-plan.sh [workspace] [model-spec] [target]`** — runs `codex exec -s read-only`
+  with a prompt that instructs the agent to read `CLAUDE.md`, inspect the target itself
+  (`git diff <range>`, or `git status` and `git diff HEAD` plus the untracked files for
+  `UNCOMMITTED`), and emit `PLAN_NEEDED: yes` or `PLAN_NEEDED: no` as the first line. The
+  verdict + plan are captured to a temp file via `--output-last-message`. Output starts
+  with `REVIEW_FILE: <path>` and `REVIEW_TARGET: <target>` (emitted by the script),
+  followed by the captured review.
+- **`codex-execute.sh <review-file> [workspace] [model-spec] [target]`** — runs
   `codex exec -s workspace-write` with the review output embedded in the prompt, so the
-  agent has full context to apply fixes and commit. Floors the reasoning effort at
-  `high` (see above).
+  agent has full context to apply fixes. It commits them, except when the target is
+  `UNCOMMITTED`, where it leaves them as uncommitted edits. Floors the reasoning effort
+  at `high` (see above).
 
 Unlike Cursor Composer, Codex exec is one-shot (no `--resume` sessions). The two
 phases communicate through the temp file written by the plan harness. Each invocation
 gets its own `mktemp` review file, so multiple tasks can run concurrently without
-collision. The range is driven through the prompt (the agent runs `git diff` itself),
-exactly like composer-review.
+collision. The target is driven through the prompt (the agent runs `git diff` itself).
+composer-review works the same way for ranges, but has no `--uncommitted` mode and
+still defaults to the last commit.
 
 ## Instructions
 
@@ -89,12 +113,16 @@ When this skill is invoked:
 
 **1. Ensure scripts are executable** (idempotent)
 ```bash
-chmod +x "$SKILL_DIR"/scripts/resolve-model.sh "$SKILL_DIR"/scripts/codex-plan.sh "$SKILL_DIR"/scripts/codex-execute.sh "$SKILL_DIR"/scripts/validate-range.sh
+chmod +x "$SKILL_DIR"/scripts/resolve-model.sh "$SKILL_DIR"/scripts/resolve-target.sh "$SKILL_DIR"/scripts/codex-plan.sh "$SKILL_DIR"/scripts/codex-execute.sh "$SKILL_DIR"/scripts/validate-range.sh
 ```
 
-**2. Split off `--range`, then resolve the model**
+**2. Split off `--range` and `--uncommitted`, then resolve the model**
 ```bash
-ARGS="$ARGUMENTS"; RANGE="HEAD~1..HEAD"
+ARGS="$ARGUMENTS"; RANGE=""; UNCOMMITTED=0
+if [[ "$ARGS" == *"--uncommitted"* ]]; then
+  UNCOMMITTED=1
+  ARGS="${ARGS//--uncommitted/}"
+fi
 if [[ "$ARGS" == *"--range"* ]]; then
   RANGE=$(echo "$ARGS" | sed -E 's/.*--range[= ]+([^ ]+).*/\1/')
   ARGS=$(echo "$ARGS" | sed -E 's/--range[= ]+[^ ]+//')
@@ -104,12 +132,14 @@ MODEL=$("$SKILL_DIR"/scripts/resolve-model.sh "$ARGS")
 If `resolve-model.sh` exits 1, stop and show its error message to the user — do not
 proceed.
 
-**3. Validate the range** (fail fast before the slow agent run)
+**3. Resolve the target** (fail fast before the slow agent run)
 ```bash
-"$SKILL_DIR"/scripts/validate-range.sh "$PWD" "$RANGE"
+TARGET=$("$SKILL_DIR"/scripts/resolve-target.sh "$PWD" "$RANGE" "$UNCOMMITTED")
 ```
-If `validate-range.sh` exits 1, stop and show its error message to the user — do not
-launch the background plan task.
+If `resolve-target.sh` exits 1, stop and show its error message to the user — do not
+launch the background plan task. Otherwise tell the user what is being reviewed
+(`$TARGET`, and any `NOTE:` the script printed) before the slow run starts, so a
+surprising default is caught now and not 20 minutes later.
 
 **4. Run the plan harness as a background task**
 
@@ -117,7 +147,7 @@ Pick a deterministic output path and launch `codex-plan.sh` into it via the Bash
 with `run_in_background: true`:
 ```bash
 OUTPUT_FILE=$(mktemp /tmp/codex-plan.out.XXXXXX)
-"$SKILL_DIR"/scripts/codex-plan.sh "$PWD" "$MODEL" "$RANGE" > "$OUTPUT_FILE" 2>&1
+"$SKILL_DIR"/scripts/codex-plan.sh "$PWD" "$MODEL" "$TARGET" > "$OUTPUT_FILE" 2>&1
 ```
 Inference typically takes 5–20 minutes; running in background lets you continue
 responding to the user. Tell the user the task is running and you will report back when
@@ -149,18 +179,25 @@ output to the user — do not run the execute harness.
 
 If `VERDICT` is `yes`:
 ```bash
-"$SKILL_DIR"/scripts/codex-execute.sh "$REVIEW_FILE" "$PWD" "$MODEL"
+"$SKILL_DIR"/scripts/codex-execute.sh "$REVIEW_FILE" "$PWD" "$MODEL" "$TARGET"
 ```
+Pass `$TARGET` every time: it is what stops the execute phase committing when the
+review covered uncommitted work. If the user asked for a review only, report the
+verdict and the plan and do not run the execute harness.
 
-If `VERDICT` is `no`, report that the last commit is clean and surface the joke from
-the agent's output. Do not run the execute harness.
+If `VERDICT` is `no`, report that the reviewed target is clean and surface the joke
+from the agent's output. Do not run the execute harness.
 
 ## Notes
 
-- The model and `--range` are the only knobs. There is no env-var override — use the
-  arguments. `--range` defaults to the last commit (`HEAD~1..HEAD`).
-- The range is validated with git up front (`validate-range.sh`), so a typo'd range fails
-  fast in-session instead of after a 5–20 minute agent run.
+- The model, `--range` and `--uncommitted` are the only knobs. There is no env-var
+  override — use the arguments. With no target option the default is the branch's
+  commits, then the uncommitted tree, then the last commit (see Usage).
+- The target is resolved with git up front (`resolve-target.sh`), so a typo'd range
+  fails fast in-session instead of after a 5–20 minute agent run.
+- In an uncommitted review the agent reads untracked files as well, so anything
+  untracked and not git-ignored is sent to the model. Check `git status` for files
+  that should not leave the machine (credentials, captured data) before running it.
 - The skill reviews against the **workspace's** `CLAUDE.md`, so it stays calibrated by
   whatever standards that project documents. Keep `CLAUDE.md` current.
 - A workspace may split its standards into a small `CLAUDE.md` and path-scoped rule

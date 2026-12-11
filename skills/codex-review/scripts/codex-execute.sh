@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Harness: apply the remediation plan produced by codex-plan.sh.
 # The review file's contents are embedded in the prompt so the agent has full context.
-# Usage: codex-execute.sh <review-file> [workspace-path] [model-spec]
+# Usage: codex-execute.sh <review-file> [workspace-path] [model-spec] [target]
 # model-spec is MODEL_ID or MODEL_ID:EFFORT (e.g. gpt-6-astra:high)
+# target is the REVIEW_TARGET the plan harness printed. When it is UNCOMMITTED the
+# review covered the working tree, so the fixes are left uncommitted too: a commit
+# here would sweep the user's unfinished work in with them.
 # The body lives in main() so bash parses the whole file before running any of
 # it: the agent has workspace-write access and may edit this very script (it did,
 # when the skill reviewed its own repo), and bash otherwise resumes reading the
@@ -21,6 +24,13 @@ main() {
   REVIEW_FILE="$1"
   WORKSPACE="${2:-$(pwd)}"
   MODEL_SPEC="${3:-gpt-6-astra:high}"
+  TARGET="${4:-}"
+
+  if [[ "$TARGET" == "UNCOMMITTED" ]]; then
+    FINISH="The review covered uncommitted work, so do not commit, stage, stash or reset anything: leave every fix as an uncommitted edit in the working tree, then list the files you changed."
+  else
+    FINISH="When every fix is applied, commit the changes with a concise commit message."
+  fi
 
   # Parse model spec: split on : into model ID and optional reasoning effort
   if [[ "$MODEL_SPEC" == *:* ]]; then
@@ -46,7 +56,7 @@ main() {
     -m "$MODEL_ID" \
     "${EFFORT_ARGS[@]}" \
     --ephemeral \
-    "The following code review identified issues that need fixing. Execute the remediation plan exactly as described — work through each numbered item in order, making all file edits. When every fix is applied, commit the changes with a concise commit message.
+    "The following code review identified issues that need fixing. Execute the remediation plan exactly as described — work through each numbered item in order, making all file edits. $FINISH
 
 $(cat "$REVIEW_FILE")"
 }

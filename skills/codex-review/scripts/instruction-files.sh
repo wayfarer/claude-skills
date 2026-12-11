@@ -20,7 +20,12 @@ CHECKER="$WORKSPACE/scripts/check-instruction-budget.py"
 [[ -f "$CHECKER" ]] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
-CHANGED="$(git -C "$WORKSPACE" diff --name-only "$RANGE" 2>/dev/null)" || exit 0
+if [[ "$RANGE" == "UNCOMMITTED" ]]; then
+  # Working-tree review: tracked files that differ from HEAD, plus untracked files.
+  CHANGED="$( { git -C "$WORKSPACE" diff --name-only HEAD; git -C "$WORKSPACE" ls-files --others --exclude-standard; } 2>/dev/null)" || exit 0
+else
+  CHANGED="$(git -C "$WORKSPACE" diff --name-only "$RANGE" 2>/dev/null)" || exit 0
+fi
 [[ -n "$CHANGED" ]] || exit 0
 
 # A broken rule file makes --files-for exit 1 and still print the rest; keep
