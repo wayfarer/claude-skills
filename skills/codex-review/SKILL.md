@@ -139,7 +139,7 @@ TARGET=$("$SKILL_DIR"/scripts/resolve-target.sh "$PWD" "$RANGE" "$UNCOMMITTED")
 If `resolve-target.sh` exits 1, stop and show its error message to the user — do not
 launch the background plan task. Otherwise tell the user what is being reviewed
 (`$TARGET`, and any `NOTE:` the script printed) before the slow run starts, so a
-surprising default is caught now and not 20 minutes later.
+surprising default is caught now and not 12 minutes later.
 
 **4. Run the plan harness as a background task**
 
@@ -149,7 +149,7 @@ with `run_in_background: true`:
 OUTPUT_FILE=$(mktemp /tmp/codex-plan.out.XXXXXX)
 "$SKILL_DIR"/scripts/codex-plan.sh "$PWD" "$MODEL" "$TARGET" > "$OUTPUT_FILE" 2>&1
 ```
-Inference typically takes 5–20 minutes; running in background lets you continue
+Inference typically takes 3–12 minutes; running in background lets you continue
 responding to the user. Tell the user the task is running and you will report back when
 it finishes. The background task re-invokes you automatically when it exits — do not
 poll. (If you ever need to block on a condition, the `Monitor` tool is the right
@@ -194,7 +194,7 @@ from the agent's output. Do not run the execute harness.
   override — use the arguments. With no target option the default is the branch's
   commits, then the uncommitted tree, then the last commit (see Usage).
 - The target is resolved with git up front (`resolve-target.sh`), so a typo'd range
-  fails fast in-session instead of after a 5–20 minute agent run.
+  fails fast in-session instead of after a 3–12 minute agent run.
 - In an uncommitted review the agent reads untracked files as well, so anything
   untracked and not git-ignored is sent to the model. Check `git status` for files
   that should not leave the machine (credentials, captured data) before running it.
