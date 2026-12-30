@@ -100,7 +100,7 @@ with `run_in_background: true`:
 OUTPUT_FILE=$(mktemp /tmp/composer-plan.out.XXXXXX)
 "$SKILL_DIR"/scripts/composer-plan.sh "$PWD" "$MODEL" "$RANGE" > "$OUTPUT_FILE" 2>&1
 ```
-Inference typically takes 5–20 minutes; running in background lets you continue
+Inference typically takes 3–12 minutes; running in background lets you continue
 responding to the user. Tell the user the task is running and you will report back when
 it finishes. The background task re-invokes you automatically when it exits — do not
 poll. (If you ever need to block on a condition, the `Monitor` tool is the right
@@ -137,7 +137,7 @@ the agent's output. Do not run the execute harness.
 - The model and `--range` are the only knobs. There is no env-var override — use the
   arguments. `--range` defaults to the last commit (`HEAD~1..HEAD`).
 - The range is validated with git up front (`validate-range.sh`), so a typo'd range fails
-  fast in-session instead of after a 5–20 minute agent run.
+  fast in-session instead of after a 3–12 minute agent run.
 - The skill reviews against the **workspace's** `CLAUDE.md`, so it stays calibrated by
   whatever standards that project documents. Keep `CLAUDE.md` current.
 - A workspace may split its standards into a small `CLAUDE.md` and path-scoped rule
